@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Steal-a-Student Prototype</title>
+    <link rel="stylesheet" href="./src/styles/main.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="toolbox" aria-label="Toolbox">
+        <div>
+          <p class="eyebrow">Toolbox</p>
+          <h1>Steal-a-Student</h1>
+        </div>
+        <button class="tool-button" data-tool="student">Add Student</button>
+        <button class="tool-button" data-tool="block">Add Block</button>
+        <button class="tool-button" data-tool="conveyor">Add Conveyor Tile</button>
+        <button class="tool-button" data-tool="reset">Reset Scene</button>
+        <div class="help-panel">
+          <strong>Move</strong>
+          <span>WASD or arrow keys</span>
+          <strong>Select</strong>
+          <span>Click an object</span>
+        </div>
+      </aside>
+
+      <section class="game-area" aria-label="Game prototype">
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+        <div class="hud">
+          <span id="selectedLabel">Selected: Player</span>
+          <span>Students exit at the red zone</span>
+        </div>
+      </section>
+
+      <section class="properties" aria-label="Properties panel">
+        <label>
+          Name
+          <input id="propName" type="text" />
+        </label>
+        <label>
+          Size
+          <input id="propSize" type="range" min="24" max="96" step="4" />
+        </label>
+        <label>
+          Color
+          <input id="propColor" type="color" />
+        </label>
+        <label>
+          Speed
+          <input id="propSpeed" type="number" min="0" max="320" step="10" />
+        </label>
+        <label>
+          X
+          <input id="propX" type="number" min="0" max="1280" step="10" />
+        </label>
+        <label>
+          Y
+          <input id="propY" type="number" min="0" max="720" step="10" />
+        </label>
+      </section>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
+
