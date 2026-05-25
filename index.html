@@ -29,7 +29,99 @@
         <canvas id="gameCanvas" width="1280" height="720"></canvas>
         <div class="hud">
           <span id="selectedLabel">Selected: Player</span>
-          <span>Students exit at the red zone</span>
+          <span id="moneyLabel">Money: $100</span>
+          <span id="aiLabel">Rivals: loading</span>
+        </div>
+        <div id="announcementBanner" class="announcement-banner" hidden></div>
+        <div class="top-controls" aria-label="Game controls">
+          <div class="shop-bar" aria-label="Shop">
+            <button id="shopToggleButton" type="button">Shop</button>
+          </div>
+          <div class="rebirth-panel" aria-label="Rebirth">
+            <button id="rebirthButton" type="button">Rebirth $1000</button>
+            <span id="rebirthStatus">Rebirths: 0</span>
+          </div>
+          <button id="aiShopShowButton" class="ai-shop-show-button" type="button" hidden>Show AI Shops</button>
+        </div>
+        <div id="aiShopPanel" class="ai-shop-panel" aria-label="AI shop activity">
+          <div class="ai-shop-header">
+            <div>
+              <strong>AI Shops</strong>
+              <span>watch rivals buy</span>
+            </div>
+            <button id="aiShopCloseButton" type="button">Close</button>
+          </div>
+          <div id="aiShopLog" class="ai-shop-log"></div>
+        </div>
+        <div id="shopPanel" class="shop-panel" hidden>
+          <div class="shop-header">
+            <strong>Shop</strong>
+            <span id="shopMoneyLabel">$100</span>
+          </div>
+          <button id="luckShopButton" class="shop-item" type="button">
+            <span>2x Luck</span>
+            <small>Epic, Legendary, Mythic, Secret odds x2</small>
+            <strong>$10000</strong>
+          </button>
+          <p id="shopLuckStatus" class="shop-status">Earn money from students to unlock this upgrade.</p>
+          <button id="adminShopButton" class="shop-item" type="button">
+            <span>Admin Panel</span>
+            <small>Spawn custom students and give yourself money</small>
+            <strong>$50000</strong>
+          </button>
+          <p id="shopAdminStatus" class="shop-status">Buy the admin panel to unlock custom controls.</p>
+          <div id="adminControls" class="admin-controls" hidden>
+            <label>
+              Rarity
+              <select id="adminRaritySelect">
+                <option value="common">Common</option>
+                <option value="uncommon">Uncommon</option>
+                <option value="rare">Rare</option>
+                <option value="epic">Epic</option>
+                <option value="legendary">Legendary</option>
+                <option value="mythic">Mythic</option>
+                <option value="secret">Secret</option>
+              </select>
+            </label>
+            <label class="admin-check">
+              <input id="adminGoldToggle" type="checkbox" />
+              Gold student
+            </label>
+            <label class="admin-check">
+              <input id="adminLuckyBlockToggle" type="checkbox" />
+              Lucky block
+            </label>
+            <button id="adminSpawnStudentButton" type="button">Spawn Student</button>
+            <label>
+              Money
+              <input id="adminMoneyInput" type="number" min="0" step="1000" value="10000" />
+            </label>
+            <button id="adminGiveMoneyButton" type="button">Give Money</button>
+          </div>
+          <button class="shop-item" type="button" disabled>
+            <span>Speed Boost</span>
+            <strong>Coming Soon</strong>
+          </button>
+          <button class="shop-item" type="button" disabled>
+            <span>Lucky Student</span>
+            <strong>Coming Soon</strong>
+          </button>
+          <button class="shop-item" type="button" disabled>
+            <span>Base Upgrade</span>
+            <strong>Coming Soon</strong>
+          </button>
+        </div>
+        <div id="actionPanel" class="action-panel" hidden>
+          <strong id="actionTitle">Student</strong>
+          <span id="actionText">Buy this student to bring them to your base.</span>
+          <button id="buyStudentButton" type="button">Buy Student</button>
+        </div>
+        <div class="student-roster-panel" aria-label="Your students">
+          <div class="student-roster-header">
+            <strong>Your Students</strong>
+            <span id="studentRosterCount">0/5</span>
+          </div>
+          <div id="studentRosterList" class="student-roster-list"></div>
         </div>
       </section>
 
@@ -64,4 +156,3 @@
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>
-
