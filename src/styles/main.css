@@ -76,6 +76,10 @@ h1 {
   box-shadow: 0 1px 0 #0f172a;
 }
 
+.event-tool {
+  background: #dbeafe;
+}
+
 .help-panel {
   display: grid;
   gap: 3px;

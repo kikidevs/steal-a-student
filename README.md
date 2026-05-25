@@ -37,6 +37,7 @@ npm run dev
 - The player and rival AIs stay inside the black map wall boundaries.
 - Click objects to select them.
 - Use the toolbox to add students, blocks, or conveyor tiles.
+- Use the School Event and Disco Event toolbox buttons to manually trigger those events while testing.
 - Use the top Shop button to open the shop UI.
 - The main controls are grouped in a clean top control bar, with player stats in the HUD and detailed rival shop activity in the AI Shops panel.
 - Press the top Shop button to see the 2x Luck upgrade. It costs $10,000 from student money and doubles Epic, Legendary, and Mythic spawn odds.
@@ -56,6 +57,8 @@ npm run dev
 - Every rarity has a 25% chance to become Gold. Gold variants cost double and earn double for their rarity.
 - Every spawn has a 10% chance to become a Lucky Block. Lucky Blocks draw as a winged block model. When bought, they pulse and flap for 5 seconds before revealing into a random student rarity: Common 50%, Uncommon 20%, Rare 15%, Epic 5%, Legendary 9%, and Mythic 1%.
 - Every second has a 1% chance to start a 1-minute Disco event. During Disco, the map becomes a moving dance floor and wild/new students can get the Disco mutation. Disco students cost and earn 5x more. If a Lucky Block has Disco mutation, the student it reveals keeps that mutation.
+- When a Disco event starts, a special Disco Ball Lucky Block spawns on the conveyor and announces itself. It costs $500,000, uses a disco ball with wings model, and AIs heavily prioritize buying it when they can afford it. After purchase, it opens in 5 seconds with a 99% chance for Disco Secret and a 1% chance for OG Disco Guy. OG Disco Guy earns $2,500,000 per second.
+- The School Event lasts 60 seconds, changes the map to a library background, and gives one random student or Lucky Block the Book mutation every 10 seconds. Book students earn 5x money. Lucky Blocks with the Book mutation pass it to the student they reveal.
 - Working students pay money once every second.
 - Each base starts with 5 student slots, and every rebirth adds 1 more slot for that owner.
 - Use the Your Students panel to see all students in your base. Each student has a Sell button that removes it, gives you cash, and frees 1 base slot.

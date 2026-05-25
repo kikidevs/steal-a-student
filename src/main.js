@@ -49,6 +49,8 @@ let studentSpawnTimer = 0;
 let announcementTimer = 0;
 let discoEventCheckTimer = 0;
 let discoEventTimer = 0;
+let schoolEventTimer = 0;
+let schoolMutationTimer = 0;
 let playerMoney = 100;
 let hasDoubleLuck = false;
 let hasAdminPanel = false;
@@ -64,9 +66,14 @@ const maxStudentsPerBase = 5;
 const goldVariantChance = 0.25;
 const luckyBlockChance = 0.1;
 const luckyBlockOpenDelay = 5;
+const discoBallLuckyBlockPrice = 500000;
+const ogDiscoGuyIncomeRate = 2500000;
 const discoEventChance = 0.01;
 const discoEventDuration = 60;
 const discoMutationMultiplier = 5;
+const schoolEventDuration = 60;
+const schoolMutationInterval = 10;
+const bookMutationMultiplier = 5;
 const studentOwnerOffset = { x: -46, y: 22 };
 const stealRange = 64;
 const laserDuration = 60;
@@ -96,7 +103,8 @@ const rarityRank = {
   epic: 4,
   legendary: 5,
   mythic: 6,
-  secret: 7
+  secret: 7,
+  "og-disco": 8
 };
 
 const luckyBlockRewardChances = [
@@ -139,6 +147,8 @@ function resetScene() {
   announcementTimer = 0;
   discoEventCheckTimer = 0;
   discoEventTimer = 0;
+  schoolEventTimer = 0;
+  schoolMutationTimer = 0;
   playerMoney = 100;
   hasDoubleLuck = false;
   hasAdminPanel = false;
@@ -163,28 +173,34 @@ function spawnStudent(options = {}) {
   const spawnSpot = getStudentSpawnSpot();
   const student = prepareStudent(makeStudent(nextId++, spawnSpot.x, spawnSpot.y), options);
   scene.objects.push(student);
-  announceHighRaritySpawn(student);
+  if (!options.skipAnnouncement) announceHighRaritySpawn(student);
   return student;
 }
 
 function prepareStudent(student, options = {}) {
   const rarity = options.rarityId ? getRarityById(options.rarityId) : rollStudentRarity();
+  const isDiscoBallLuckyBlock = Boolean(options.isDiscoBallLuckyBlock);
   const isGold = typeof options.isGold === "boolean" ? options.isGold : Math.random() < goldVariantChance;
-  const isLuckyBlock = typeof options.isLuckyBlock === "boolean" ? options.isLuckyBlock : Math.random() < luckyBlockChance;
-  const hasDiscoMutation = typeof options.hasDiscoMutation === "boolean" ? options.hasDiscoMutation : isDiscoEventActive();
-  const valueMultiplier = (isGold ? 2 : 1) * (hasDiscoMutation ? discoMutationMultiplier : 1);
-  const namePrefix = `${hasDiscoMutation ? "Disco " : ""}${isGold ? "Gold " : ""}`;
+  const isLuckyBlock = isDiscoBallLuckyBlock || (typeof options.isLuckyBlock === "boolean" ? options.isLuckyBlock : Math.random() < luckyBlockChance);
+  const hasDiscoMutation = isDiscoBallLuckyBlock || (typeof options.hasDiscoMutation === "boolean" ? options.hasDiscoMutation : isDiscoEventActive());
+  const hasBookMutation = Boolean(options.hasBookMutation);
+  const priceMultiplier = (isGold ? 2 : 1) * (hasDiscoMutation ? discoMutationMultiplier : 1);
+  const incomeMultiplier = priceMultiplier * (hasBookMutation ? bookMutationMultiplier : 1);
+  const namePrefix = `${hasBookMutation ? "Book " : ""}${hasDiscoMutation ? "Disco " : ""}${isGold ? "Gold " : ""}`;
   return {
     ...student,
-    name: isLuckyBlock ? `${namePrefix}${rarity.label} Lucky Block` : `${namePrefix}${rarity.label} ${student.name}`,
-    color: hasDiscoMutation ? "#06b6d4" : isGold ? "#facc15" : isLuckyBlock ? "#f59e0b" : rarity.color,
-    price: rarity.price * valueMultiplier,
-    incomeRate: rarity.incomeRate * valueMultiplier,
+    name: isDiscoBallLuckyBlock ? "Disco Ball Lucky Block" : isLuckyBlock ? `${namePrefix}${rarity.label} Lucky Block` : `${namePrefix}${rarity.label} ${student.name}`,
+    color: isDiscoBallLuckyBlock ? "#d946ef" : hasDiscoMutation ? "#06b6d4" : isGold ? "#facc15" : isLuckyBlock ? "#f59e0b" : rarity.color,
+    price: isDiscoBallLuckyBlock ? discoBallLuckyBlockPrice : rarity.price * priceMultiplier,
+    incomeRate: isDiscoBallLuckyBlock ? 0 : rarity.incomeRate * incomeMultiplier,
     rarity: rarity.id,
     rarityLabel: rarity.label,
     isGold,
     isLuckyBlock,
+    isDiscoBallLuckyBlock,
+    isOgDiscoGuy: false,
     hasDiscoMutation,
+    hasBookMutation,
     isOpeningLuckyBlock: false,
     luckyBlockOpenTimer: 0,
     state: "wild",
@@ -221,21 +237,59 @@ function getRarityById(rarityId) {
 
 function revealLuckyBlockIfNeeded(student) {
   if (!student?.isLuckyBlock) return;
+  if (student.isDiscoBallLuckyBlock) {
+    revealDiscoBallLuckyBlock(student);
+    return;
+  }
   const rarity = rollLuckyBlockRewardRarity();
   const isGold = Math.random() < goldVariantChance;
   const hasDiscoMutation = Boolean(student.hasDiscoMutation);
-  const valueMultiplier = (isGold ? 2 : 1) * (hasDiscoMutation ? discoMutationMultiplier : 1);
-  student.name = `${hasDiscoMutation ? "Disco " : ""}${isGold ? "Gold " : ""}${rarity.label} Student ${student.id}`;
+  const hasBookMutation = Boolean(student.hasBookMutation);
+  const priceMultiplier = (isGold ? 2 : 1) * (hasDiscoMutation ? discoMutationMultiplier : 1);
+  const incomeMultiplier = priceMultiplier * (hasBookMutation ? bookMutationMultiplier : 1);
+  student.name = `${hasBookMutation ? "Book " : ""}${hasDiscoMutation ? "Disco " : ""}${isGold ? "Gold " : ""}${rarity.label} Student ${student.id}`;
   student.color = hasDiscoMutation ? "#06b6d4" : isGold ? "#facc15" : rarity.color;
-  student.price = rarity.price * valueMultiplier;
-  student.incomeRate = rarity.incomeRate * valueMultiplier;
+  student.price = rarity.price * priceMultiplier;
+  student.incomeRate = rarity.incomeRate * incomeMultiplier;
   student.rarity = rarity.id;
   student.rarityLabel = rarity.label;
   student.isGold = isGold;
   student.hasDiscoMutation = hasDiscoMutation;
+  student.hasBookMutation = hasBookMutation;
   student.isLuckyBlock = false;
   student.isOpeningLuckyBlock = false;
   student.luckyBlockOpenTimer = 0;
+}
+
+function revealDiscoBallLuckyBlock(student) {
+  const becomesOgDiscoGuy = Math.random() < 0.01;
+  const hasBookMutation = Boolean(student.hasBookMutation);
+  if (becomesOgDiscoGuy) {
+    student.name = `${hasBookMutation ? "Book " : ""}OG Disco Guy ${student.id}`;
+    student.color = "#f472b6";
+    student.price = discoBallLuckyBlockPrice;
+    student.incomeRate = ogDiscoGuyIncomeRate * (hasBookMutation ? bookMutationMultiplier : 1);
+    student.rarity = "og-disco";
+    student.rarityLabel = "OG Disco Guy";
+    student.isOgDiscoGuy = true;
+  } else {
+    const rarity = getRarityById("secret");
+    student.name = `${hasBookMutation ? "Book " : ""}Disco Secret Student ${student.id}`;
+    student.color = "#06b6d4";
+    student.price = rarity.price * discoMutationMultiplier;
+    student.incomeRate = rarity.incomeRate * discoMutationMultiplier * (hasBookMutation ? bookMutationMultiplier : 1);
+    student.rarity = rarity.id;
+    student.rarityLabel = rarity.label;
+    student.isOgDiscoGuy = false;
+  }
+  student.isGold = false;
+  student.hasDiscoMutation = true;
+  student.hasBookMutation = hasBookMutation;
+  student.isLuckyBlock = false;
+  student.isDiscoBallLuckyBlock = false;
+  student.isOpeningLuckyBlock = false;
+  student.luckyBlockOpenTimer = 0;
+  showAnnouncement(`${student.rarityLabel} opened from the Disco Ball!`);
 }
 
 function startLuckyBlockOpening(student) {
@@ -292,6 +346,10 @@ function drawGround() {
     drawDiscoGround();
     return;
   }
+  if (isSchoolEventActive()) {
+    drawSchoolGround();
+    return;
+  }
   ctx.fillStyle = "#a7f3d0";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -324,6 +382,45 @@ function drawDiscoGround() {
   ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
   for (let x = 0; x < canvas.width; x += 48) ctx.fillRect(x, 0, 2, canvas.height);
   for (let y = 0; y < canvas.height; y += 48) ctx.fillRect(0, y, canvas.width, 2);
+}
+
+function drawSchoolGround() {
+  ctx.fillStyle = "#f3e8d3";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#c08457";
+  for (let y = 0; y < canvas.height; y += 64) {
+    ctx.fillRect(0, y, canvas.width, 4);
+  }
+  ctx.strokeStyle = "rgba(92, 50, 20, 0.18)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 72) {
+    ctx.strokeRect(x, 0, 72, canvas.height);
+  }
+
+  const shelfColors = ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#14b8a6"];
+  for (let y = 34; y < canvas.height; y += 160) {
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(0, y, canvas.width, 20);
+    ctx.fillRect(0, y + 84, canvas.width, 14);
+    for (let x = 20; x < canvas.width; x += 34) {
+      const bookHeight = 42 + ((x + y) % 26);
+      ctx.fillStyle = shelfColors[Math.floor((x + y) / 34) % shelfColors.length];
+      ctx.fillRect(x, y + 42 - bookHeight * 0.35, 22, bookHeight);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.fillRect(x + 4, y + 48 - bookHeight * 0.35, 3, Math.max(16, bookHeight - 12));
+    }
+  }
+
+  ctx.fillStyle = "rgba(255, 248, 220, 0.72)";
+  ctx.fillRect(canvas.width / 2 - 150, canvas.height / 2 - 42, 300, 84);
+  ctx.strokeStyle = "#92400e";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(canvas.width / 2 - 150, canvas.height / 2 - 42, 300, 84);
+  ctx.fillStyle = "#78350f";
+  ctx.font = "900 32px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("LIBRARY", canvas.width / 2, canvas.height / 2 + 10);
 }
 
 function drawZone(zone) {
@@ -396,6 +493,7 @@ function drawBlockyCharacter(entity) {
     ctx.lineWidth = 4;
     ctx.strokeRect(-s * 0.36, -s * 0.2, s * 0.72, s * 0.66);
   }
+  if (entity.hasBookMutation) drawBookMutationBadge(s);
   ctx.fillStyle = "#f8d49d";
   ctx.fillRect(-s * 0.26, -s * 0.58, s * 0.52, s * 0.38);
   ctx.fillStyle = "#1f2937";
@@ -419,7 +517,7 @@ function drawBlockyCharacter(entity) {
   if (entity.type === "student") {
     ctx.fillStyle = entity.hasDiscoMutation ? getDiscoColor() : entity.isGold ? "#b45309" : getRarityStrokeColor(entity.rarity);
     ctx.font = "900 11px Arial";
-    ctx.fillText(`${entity.hasDiscoMutation ? "DISCO " : ""}${entity.isGold ? "GOLD " : ""}${entity.rarityLabel?.toUpperCase() ?? "COMMON"}`, 0, -s * 0.93);
+    ctx.fillText(`${entity.hasBookMutation ? "BOOK " : ""}${entity.hasDiscoMutation ? "DISCO " : ""}${entity.isGold ? "GOLD " : ""}${entity.rarityLabel?.toUpperCase() ?? "COMMON"}`, 0, -s * 0.93);
   }
   if (entity.state === "working") {
     ctx.strokeStyle = getOwnerColor(entity.ownerId);
@@ -431,6 +529,25 @@ function drawBlockyCharacter(entity) {
 }
 
 function drawRarityModel(entity, s) {
+  if (entity.isOgDiscoGuy) {
+    const accent = getDiscoColor();
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(-s * 0.34, -s * 0.18, s * 0.68, s * 0.62);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-s * 0.28, -s * 0.1, s * 0.56, s * 0.12);
+    ctx.fillRect(-s * 0.12, -s * 0.18, s * 0.24, s * 0.62);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-s * 0.36, -s * 0.2, s * 0.72, s * 0.66);
+    ctx.fillStyle = "#f472b6";
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.64, s * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-s * 0.14, -s * 0.65, s * 0.08, s * 0.08);
+    ctx.fillRect(s * 0.06, -s * 0.65, s * 0.08, s * 0.08);
+    return;
+  }
   const rarity = entity.rarity ?? "common";
   const accent = entity.hasDiscoMutation ? getDiscoColor() : entity.isGold ? "#facc15" : getRarityStrokeColor(rarity);
   ctx.fillStyle = entity.color;
@@ -485,7 +602,25 @@ function drawRarityModel(entity, s) {
   }
 }
 
+function drawBookMutationBadge(s) {
+  ctx.save();
+  ctx.fillStyle = "#fef3c7";
+  ctx.strokeStyle = "#92400e";
+  ctx.lineWidth = 2;
+  ctx.fillRect(s * 0.2, -s * 0.74, s * 0.28, s * 0.22);
+  ctx.strokeRect(s * 0.2, -s * 0.74, s * 0.28, s * 0.22);
+  ctx.beginPath();
+  ctx.moveTo(s * 0.34, -s * 0.74);
+  ctx.lineTo(s * 0.34, -s * 0.52);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawLuckyBlock(entity) {
+  if (entity.isDiscoBallLuckyBlock) {
+    drawDiscoBallLuckyBlock(entity);
+    return;
+  }
   const s = entity.size;
   const openingProgress = entity.isOpeningLuckyBlock ? 1 - entity.luckyBlockOpenTimer / luckyBlockOpenDelay : 0;
   const pulse = entity.isOpeningLuckyBlock ? Math.sin(performance.now() / 120) * 3 : 0;
@@ -529,6 +664,7 @@ function drawLuckyBlock(entity) {
   ctx.strokeStyle = entity.hasDiscoMutation ? getDiscoColor() : entity.isGold ? "#b45309" : getRarityStrokeColor(entity.rarity);
   ctx.lineWidth = 4;
   ctx.strokeRect(-s * 0.42 - pulse, -s * 0.42 - pulse, s * 0.84 + pulse * 2, s * 0.84 + pulse * 2);
+  if (entity.hasBookMutation) drawBookMutationBadge(s);
 
   ctx.fillStyle = "#ffffff";
   ctx.font = `900 ${Math.max(20, s * 0.58)}px Arial`;
@@ -540,7 +676,7 @@ function drawLuckyBlock(entity) {
   ctx.fillText(entity.name, 0, -s * 0.72);
   ctx.fillStyle = entity.hasDiscoMutation ? getDiscoColor() : entity.isGold ? "#b45309" : getRarityStrokeColor(entity.rarity);
   ctx.font = "900 11px Arial";
-  ctx.fillText(`${entity.hasDiscoMutation ? "DISCO " : ""}${entity.isGold ? "GOLD " : ""}${entity.rarityLabel?.toUpperCase() ?? "COMMON"} LUCKY BLOCK`, 0, -s * 0.93);
+  ctx.fillText(`${entity.hasBookMutation ? "BOOK " : ""}${entity.hasDiscoMutation ? "DISCO " : ""}${entity.isGold ? "GOLD " : ""}${entity.rarityLabel?.toUpperCase() ?? "COMMON"} LUCKY BLOCK`, 0, -s * 0.93);
 
   if (entity.isOpeningLuckyBlock) {
     ctx.fillStyle = "#7c2d12";
@@ -559,6 +695,97 @@ function drawLuckyBlock(entity) {
     ctx.strokeRect(-s * 0.5, -s * 0.52, s, s * 1.28);
   }
   drawSelection(entity, -s * 1.05, -s * 0.62, s * 2.1, s * 1.5);
+  ctx.restore();
+}
+
+function drawDiscoBallLuckyBlock(entity) {
+  const s = entity.size;
+  const openingProgress = entity.isOpeningLuckyBlock ? 1 - entity.luckyBlockOpenTimer / luckyBlockOpenDelay : 0;
+  const pulse = entity.isOpeningLuckyBlock ? Math.sin(performance.now() / 90) * 4 : 0;
+  const flap = Math.sin(performance.now() / 100) * 0.14;
+  const discoColor = getDiscoColor();
+  ctx.save();
+  ctx.translate(entity.x, entity.y);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+  ctx.fillRect(-s * 0.62, s * 0.5, s * 1.24, 12);
+
+  if (entity.isOpeningLuckyBlock) {
+    ctx.fillStyle = "rgba(244, 114, 182, 0.22)";
+    ctx.beginPath();
+    ctx.arc(0, 0, s * (0.9 + openingProgress * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.strokeStyle = discoColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.5, -s * 0.08);
+  ctx.lineTo(-s * 1.14, -s * (0.42 + flap));
+  ctx.lineTo(-s * 0.92, s * (0.12 - flap));
+  ctx.lineTo(-s * 0.46, s * 0.18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(s * 0.5, -s * 0.08);
+  ctx.lineTo(s * 1.14, -s * (0.42 + flap));
+  ctx.lineTo(s * 0.92, s * (0.12 - flap));
+  ctx.lineTo(s * 0.46, s * 0.18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.48 + pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const tileSize = s * 0.18;
+  const tiles = [
+    [-0.24, -0.26, "#f472b6"],
+    [0, -0.3, "#22d3ee"],
+    [0.22, -0.22, "#facc15"],
+    [-0.3, 0, "#a3e635"],
+    [-0.06, -0.02, "#c084fc"],
+    [0.18, 0.02, "#f472b6"],
+    [-0.16, 0.22, "#22d3ee"],
+    [0.12, 0.24, "#a3e635"]
+  ];
+  for (const [x, y, color] of tiles) {
+    ctx.fillStyle = color;
+    ctx.fillRect(s * x - tileSize / 2, s * y - tileSize / 2, tileSize, tileSize);
+  }
+  if (entity.hasBookMutation) drawBookMutationBadge(s);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "900 12px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(entity.name, 0, -s * 0.76);
+  ctx.fillStyle = discoColor;
+  ctx.font = "900 11px Arial";
+  ctx.fillText("DISCO BALL LUCKY BLOCK", 0, -s * 0.98);
+
+  if (entity.isOpeningLuckyBlock) {
+    ctx.fillStyle = "#831843";
+    ctx.font = "900 11px Arial";
+    ctx.fillText(`OPENING ${Math.ceil(entity.luckyBlockOpenTimer)}s`, 0, s * 1.1);
+  }
+
+  if (entity.state === "following" || entity.state === "working") {
+    ctx.fillStyle = entity.state === "working" ? discoColor : getOwnerColor(entity.ownerId);
+    ctx.font = "800 11px Arial";
+    ctx.fillText(entity.state === "working" ? `+$${getStudentIncomeForOwner(entity)}/s` : getOwnerLabel(entity.ownerId), 0, s * 0.84);
+  }
+  if (entity.state === "working") {
+    ctx.strokeStyle = getOwnerColor(entity.ownerId);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-s * 0.55, -s * 0.58, s * 1.1, s * 1.36);
+  }
+  drawSelection(entity, -s * 1.12, -s * 0.68, s * 2.24, s * 1.58);
   ctx.restore();
 }
 
@@ -616,6 +843,7 @@ function update(delta) {
 
   updateBaseLasers(delta);
   updateDiscoEvent(delta);
+  updateSchoolEvent(delta);
   updateAnnouncement(delta);
   if (selected?.type === "student") syncActionPanel();
   updateAiPlayers(delta);
@@ -692,10 +920,10 @@ function announceHighRaritySpawn(student) {
   showAnnouncement(`${prefix}${student.rarityLabel} has spawned!`);
 }
 
-function showAnnouncement(message) {
+function showAnnouncement(message, duration = 4) {
   announcementBanner.textContent = message;
   announcementBanner.hidden = false;
-  announcementTimer = 4;
+  announcementTimer = duration;
 }
 
 function updateAnnouncement(delta) {
@@ -714,12 +942,30 @@ function updateDiscoEvent(delta) {
   discoEventCheckTimer -= checks;
   for (let index = 0; index < checks; index += 1) {
     if (!isDiscoEventActive() && Math.random() < discoEventChance) {
-      discoEventTimer = discoEventDuration;
-      mutateWildStudentsForDisco();
-      syncHud();
+      startDiscoEvent();
       break;
     }
   }
+}
+
+function startDiscoEvent() {
+  discoEventTimer = discoEventDuration;
+  mutateWildStudentsForDisco();
+  spawnDiscoBallLuckyBlock();
+  syncHud();
+}
+
+function spawnDiscoBallLuckyBlock() {
+  const discoBall = spawnStudent({
+    rarityId: "secret",
+    isGold: false,
+    isLuckyBlock: true,
+    isDiscoBallLuckyBlock: true,
+    hasDiscoMutation: true,
+    skipAnnouncement: true
+  });
+  showAnnouncement("DISCO BALL LUCKY BLOCK HAS SPAWNED!", 6);
+  return discoBall;
 }
 
 function mutateWildStudentsForDisco() {
@@ -737,8 +983,55 @@ function applyDiscoMutation(student) {
   student.incomeRate *= discoMutationMultiplier;
 }
 
+function startSchoolEvent() {
+  schoolEventTimer = schoolEventDuration;
+  schoolMutationTimer = schoolMutationInterval;
+  showAnnouncement("SCHOOL EVENT STARTED: Book mutations every 10 seconds!", 5);
+  giveRandomBookMutation();
+  syncHud();
+}
+
+function updateSchoolEvent(delta) {
+  if (!isSchoolEventActive()) return;
+  schoolEventTimer = Math.max(0, schoolEventTimer - delta);
+  schoolMutationTimer -= delta;
+  if (schoolMutationTimer <= 0) {
+    schoolMutationTimer += schoolMutationInterval;
+    giveRandomBookMutation();
+  }
+  if (schoolEventTimer === 0) {
+    schoolMutationTimer = 0;
+    showAnnouncement("SCHOOL EVENT ENDED!", 4);
+  }
+  syncHud();
+}
+
+function giveRandomBookMutation() {
+  const candidates = scene.objects.filter((entity) => entity.type === "student" && !entity.hasBookMutation);
+  if (candidates.length === 0) {
+    showAnnouncement("SCHOOL EVENT: No students to give books yet!", 3);
+    return null;
+  }
+  const student = candidates[Math.floor(Math.random() * candidates.length)];
+  applyBookMutation(student);
+  showAnnouncement(`SCHOOL EVENT: ${student.name} got the Book mutation!`, 5);
+  if (selected === student) syncProperties();
+  return student;
+}
+
+function applyBookMutation(student) {
+  if (!student || student.hasBookMutation) return;
+  student.hasBookMutation = true;
+  student.name = `Book ${student.name}`;
+  if (!student.isLuckyBlock) student.incomeRate *= bookMutationMultiplier;
+}
+
 function isDiscoEventActive() {
   return discoEventTimer > 0;
+}
+
+function isSchoolEventActive() {
+  return schoolEventTimer > 0;
 }
 
 function getDiscoColor() {
@@ -782,7 +1075,8 @@ function syncProperties(writeInputs = true) {
 }
 
 function syncHud() {
-  moneyLabel.textContent = `Money: $${Math.floor(playerMoney)} | Students: ${getBaseWorkerCount("player")}/${getBaseCapacity("player")} | Income: ${getPlayerIncomeMultiplier()}x${isDiscoEventActive() ? ` | DISCO ${Math.ceil(discoEventTimer)}s` : ""}`;
+  const eventStatus = `${isDiscoEventActive() ? ` | DISCO ${Math.ceil(discoEventTimer)}s` : ""}${isSchoolEventActive() ? ` | SCHOOL ${Math.ceil(schoolEventTimer)}s` : ""}`;
+  moneyLabel.textContent = `Money: $${Math.floor(playerMoney)} | Students: ${getBaseWorkerCount("player")}/${getBaseCapacity("player")} | Income: ${getPlayerIncomeMultiplier()}x${eventStatus}`;
   syncStudentRoster();
   const neededForRebirth = Math.max(0, rebirthPrice - Math.floor(playerMoney));
   rebirthButton.disabled = playerMoney < rebirthPrice;
@@ -1103,7 +1397,7 @@ function getAiStudentChoiceScore(ai, student) {
   const rarityScore = (rarityRank[student.rarity] ?? 1) * 1000;
   const incomeScore = student.incomeRate * 80;
   const goldScore = student.isGold ? 650 : 0;
-  const luckyBlockScore = student.isLuckyBlock ? 350 : 0;
+  const luckyBlockScore = student.isDiscoBallLuckyBlock ? 10000000 : student.isLuckyBlock ? 350 : 0;
   const affordabilityBonus = Math.max(0, ai.money - student.price) * 0.2;
   const distancePenalty = distanceBetween(ai, student) * 0.4;
   return rarityScore + incomeScore + goldScore + luckyBlockScore + affordabilityBonus - distancePenalty;
@@ -1422,7 +1716,7 @@ function syncStudentRoster() {
       <div class="student-roster-card">
         <div>
           <strong>${escapeHtml(student.name)}</strong>
-          <span>${escapeHtml(student.rarityLabel ?? "Common")}${student.isGold ? " Gold" : ""}${student.hasDiscoMutation ? " Disco" : ""}</span>
+          <span>${escapeHtml(student.rarityLabel ?? "Common")}${student.isGold ? " Gold" : ""}${student.hasDiscoMutation ? " Disco" : ""}${student.hasBookMutation ? " Book" : ""}</span>
         </div>
         <small>${student.isOpeningLuckyBlock ? `Opening in ${Math.ceil(student.luckyBlockOpenTimer)}s` : `Earns $${getStudentIncomeForOwner(student)}/s`} | Sell $${getStudentSellValue(student)}</small>
         <button type="button" data-sell-student-id="${student.id}">Sell</button>
@@ -1454,6 +1748,7 @@ function getRarityStrokeColor(rarityId) {
   if (rarityId === "legendary") return "#b45309";
   if (rarityId === "mythic") return "#991b1b";
   if (rarityId === "secret") return "#020617";
+  if (rarityId === "og-disco") return getDiscoColor();
   return "#475569";
 }
 
@@ -1493,6 +1788,8 @@ document.querySelectorAll(".tool-button").forEach((button) => {
   button.addEventListener("click", () => {
     const tool = button.dataset.tool;
     if (tool === "reset") resetScene();
+    else if (tool === "school-event") startSchoolEvent();
+    else if (tool === "disco-event") startDiscoEvent();
     else addToolObject(tool);
   });
 });
